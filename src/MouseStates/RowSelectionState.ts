@@ -2,45 +2,48 @@ import { HEADER_H, ROWHDR_W } from "../constants.js";
 import type { Grid } from "../Grid.js";
 import type { IMouseState } from "../Interfaces/IMouseState.js";
 import type { MouseEventHandler } from "../MouseEventHandler.js";
-import { CellSelectionMouseState } from "./CellSelectionMouseState.js";
 
 export class RowSelectionState implements IMouseState {
+  private active = false;
+
   constructor(private grid: Grid) {}
 
-  mouseDown(e: MouseEvent, mouseEventHandler: MouseEventHandler): void {
-    // coordinates of click
-    const x = e.offsetX,
-      y = e.offsetY;
+  mouseDown(e: MouseEvent, mouseEventHandler: MouseEventHandler): boolean {
+    const x = e.offsetX, y = e.offsetY;
 
-    // clicked on row header -> select whole row
     if (x < ROWHDR_W && y > HEADER_H) {
       mouseEventHandler.setIsDragging(true);
       const row = mouseEventHandler.getRowAtY(y);
-      this.grid
-        .getSelection()
-        .selectRow(row, this.grid.getColManager().getCount());
+      this.grid.getSelection().selectRow(row, this.grid.getColManager().getCount());
       this.grid.render();
-      return;
+      this.active = true;
+      return true;
     }
+
+    return false;
   }
 
-  mouseUp(e: MouseEvent, mouseEventHandler: MouseEventHandler): void {
-    mouseEventHandler.setIsDragging(false);
-    mouseEventHandler.changeState(new CellSelectionMouseState(this.grid));
-  }
-
-  mouseMove(e: MouseEvent, mouseEventHandler: MouseEventHandler): void {
-    if (!mouseEventHandler.getIsDragging()) return;
+  mouseMove(e: MouseEvent, mouseEventHandler: MouseEventHandler): boolean {
+    if (!this.active) return false;
 
     const y = e.offsetY;
     if (y > HEADER_H) {
       const row = mouseEventHandler.getRowAtY(y);
-      this.grid
-        .getSelection()
-        .extendTo(row, this.grid.getColManager().getCount() - 1);
+      this.grid.getSelection().extendTo(row, this.grid.getColManager().getCount() - 1);
       this.grid.render();
     }
+    return true;
   }
 
-  DbClick(e: MouseEvent, mouseEventHandler: MouseEventHandler): void {}
+  mouseUp(e: MouseEvent, mouseEventHandler: MouseEventHandler): boolean {
+    if (!this.active) return false;
+
+    mouseEventHandler.setIsDragging(false);
+    this.active = false;
+    return true;
+  }
+
+  DbClick(e: MouseEvent, mouseEventHandler: MouseEventHandler): boolean {
+    return false;
+  }
 }
